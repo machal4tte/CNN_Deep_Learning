@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Classifier · ML2026</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #faf8f3;
+  --ink: #231c16;
+  --muted: #65574c;
+  --accent: #795337;
+  --accent-dark: #613f28;
+  --edge: #ded6ca;
+  --soft: #f4eee4;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+  --gutter: clamp(20px, 5.2vw, 76px);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 Arial, 'Leelawadee UI', Tahoma, sans-serif;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+}
+::selection { background: #e9d8c5; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.hidden { display: none !important; }
+.mono { font-family: var(--mono); }
+header { border-bottom: 1px solid var(--edge); }
+.header-inner {
+  max-width: 1440px;
+  min-height: 72px;
+  margin-inline: auto;
+  padding: 8px var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.brand {
+  display: inline-flex;
+  gap: 5px;
+  align-items: flex-start;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1;
+}
+.brand::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pill {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pill:hover { background: var(--soft); border-color: #b9a48e; }
+#upload-view, #result-view { min-height: calc(100svh - 73px); }
+#upload-view {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(48px, 9vh, 104px) var(--gutter);
+}
+#upload-view::before, #upload-view::after, .orbit-mark {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+#upload-view::before, #upload-view::after {
+  width: min(41vw, 580px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #966c493d 1px, transparent 1.4px) 0 0 / 16px 16px;
+  mask-image: radial-gradient(ellipse, #000 14%, transparent 70%);
+}
+#upload-view::before { top: -34%; right: -9%; }
+#upload-view::after { bottom: -32%; left: -13%; }
+.orbit-mark {
+  width: min(36vw, 490px);
+  aspect-ratio: 1;
+  top: clamp(-310px, -20vw, -80px);
+  right: -8vw;
+  border: 1px solid #79533728;
+  border-radius: 50%;
+}
+.orbit-mark::after {
+  content: '';
+  position: absolute;
+  top: 76%;
+  left: 9%;
+  width: 10px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #79533742;
+  box-shadow: 0 0 0 5px var(--paper), 0 0 0 6px #79533723;
+}
+.hero-copy { width: min(100%, 510px); }
+.model, .result-caption, .top3-title {
+  margin: 0;
+  color: var(--muted);
+  font: 600 .8125rem/1.4 var(--mono);
+  letter-spacing: .065em;
+  text-transform: uppercase;
+}
+.title {
+  margin: 10px 0 0;
+  font: 700 clamp(3.25rem, 9.5vw, 6rem)/.91 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.035em;
+}
+.title span { display: block; }
+.intro { margin: 20px 0 0; color: var(--muted); font-size: .9375rem; }
+.panel {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding: clamp(14px, 2.5vw, 24px);
+  background: #fdfbf7;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px #79533721, 0 4px 12px #39271b12;
+}
+.drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 12px 15px;
+  border: 1px solid #e1d7c9;
+  border-radius: 10px;
+  background: var(--soft);
+  cursor: pointer;
+}
+.drop:hover, .drop.dragover { background: #eee2d2; border-color: #a17e60; }
+.drop:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.drop-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e9dece;
+  color: var(--accent-dark);
+  overflow: hidden;
+}
+.drop-icon img { width: 100%; height: 100%; object-fit: cover; }
+.drop-text { display: grid; gap: 1px; min-width: 0; }
+.drop-title { font-weight: 700; }
+.drop-sub { color: var(--muted); font-size: .8125rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#file { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.go {
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fffdf9;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.go:hover:not(:disabled) { background: var(--accent-dark); }
+.go:disabled { background: #ded1c1; color: #5f4d3f; cursor: not-allowed; }
+.error { color: #8c352b; font-size: .875rem; overflow-wrap: anywhere; }
+.error:empty { margin-top: -14px; }
+#result-view {
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(40px, 6.5vw, 94px);
+  padding: clamp(46px, 8vh, 100px) var(--gutter);
+}
+.image-frame {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 32px);
+  border: 1px solid #e3dacf;
+  border-radius: clamp(24px, 4vw, 45px);
+  background: #fcfaf5;
+  box-shadow: inset 0 0 0 8px #faf8f3, inset 0 0 0 9px #dcd1c4;
+}
+.porthole {
+  padding: clamp(8px, 1.5vw, 18px);
+  border: 2px solid #8a6b51;
+  border-radius: clamp(17px, 2.6vw, 30px);
+}
+.porthole img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: clamp(8px, 1.4vw, 16px);
+  background: var(--soft);
+}
+.summary { min-width: 0; }
+.label {
+  margin: 7px 0 0;
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  letter-spacing: -.04em;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+.conf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 8px; color: var(--muted); }
+.conf b { color: var(--accent); font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.15; }
+.top3 { margin-top: 28px; padding: 17px 19px; border: 1px solid var(--edge); border-radius: 13px; }
+.top3-title { margin-bottom: 8px; }
+.row {
+  --rank-color: #795337;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(20px, 1fr) minmax(6ch, auto);
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: .875rem;
+}
+.row:nth-child(2) { --rank-color: #9c7b60; }
+.row:nth-child(3) { --rank-color: #ab937d; }
+.name { display: flex; align-items: baseline; gap: 7px; overflow-wrap: anywhere; }
+.name::before { content: ''; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--rank-color); }
+.track { display: block; height: 4px; overflow: hidden; border-radius: 4px; background: #e6ddd0; }
+.fill { display: block; height: 100%; border-radius: inherit; background: var(--rank-color); }
+.pct { text-align: end; }
+.pct, .conf b, .meta { font-variant-numeric: tabular-nums; }
+.meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; margin-top: 13px; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .header-inner { min-height: 64px; }
+  #upload-view { min-height: calc(100svh - 65px); }
+  #result-view { max-width: 520px; min-height: auto; grid-template-columns: minmax(0, 1fr); gap: 27px; padding-block: 32px 48px; }
+  .image-frame { width: min(100%, 360px); justify-self: center; }
+  .top3 { margin-top: 22px; }
+}
+@media (max-width: 360px) {
+  .title { font-size: clamp(2.65rem, 14vw, 3.25rem); }
+  .row { gap: 7px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="header-inner">
+      <span class="brand">ML2026</span>
+      <a id="docs-link" class="pill mono" href="/docs" target="_blank">API /docs <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+      <button id="again" class="pill hidden" type="button">ทำนายภาพใหม่</button>
+    </div>
+  </header>
+
+  <!-- Upload view -->
+  <main id="upload-view" aria-labelledby="upload-heading">
+    <span class="orbit-mark" aria-hidden="true"></span>
+    <div class="hero-copy">
+      <p class="model">CNN · Image Classification</p>
+      <h1 class="title" id="upload-heading"><span>Image</span> <span>Classifier</span></h1>
+      <p class="intro" id="upload-help">เลือกหรือลากรูปมาวาง แล้วกดทำนายเพื่อดูผล 3 อันดับแรก</p>
+      <div class="panel">
+        <label class="drop" id="drop" for="file">
+          <span class="drop-icon" id="drop-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 17V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/><path d="M5 20h14"/></svg>
+          </span>
+          <span class="drop-text">
+            <span class="drop-title" id="drop-title">อัปโหลดภาพ</span>
+            <span class="drop-sub mono" id="drop-sub">JPG · PNG</span>
+          </span>
+          <input type="file" id="file" accept="image/png, image/jpeg" aria-labelledby="drop-title" aria-describedby="upload-help drop-sub">
+        </label>
+        <button class="go" id="predict" type="button" disabled>ทำนาย</button>
+        <div class="error" id="error" role="status"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Result view -->
+  <main id="result-view" class="hidden" aria-label="ผลการทำนาย">
+    <div class="image-frame">
+      <div class="porthole" id="photo-frame"></div>
+    </div>
+
+    <section class="summary">
+      <div>
+        <p class="result-caption">Prediction</p>
+        <h1 class="label" id="top-label" tabindex="-1"></h1>
+        <div class="conf"><b id="top-pct"></b><span>ความน่าจะเป็น</span></div>
+      </div>
+      <div class="top3">
+        <h2 class="top3-title">TOP 3</h2>
+        <div id="rows"></div>
+      </div>
+      <div class="meta mono"><span id="meta-file"></span><span id="meta-time"></span></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const fileInput = document.getElementById('file');
+const drop = document.getElementById('drop');
+const predictBtn = document.getElementById('predict');
+const errorBox = document.getElementById('error');
+let selectedFile = null;
+let previewUrl;
+const photo = document.createElement('img');
+photo.id = 'photo';
+photo.alt = 'ภาพที่อัปโหลด';
+document.getElementById('photo-frame').appendChild(photo);
+
+// Keep the selected image and show its thumbnail and name
+function selectFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  const thumbnail = document.createElement('img');
+  thumbnail.src = previewUrl;
+  thumbnail.alt = '';
+  document.getElementById('drop-icon').replaceChildren(thumbnail);
+  document.getElementById('drop-title').textContent = 'เปลี่ยนภาพ';
+  document.getElementById('drop-sub').textContent = file.name;
+  photo.src = previewUrl;
+  predictBtn.disabled = false;
+  errorBox.textContent = '';
+}
+
+fileInput.addEventListener('change', () => selectFile(fileInput.files[0]));
+['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => {
+  ev.preventDefault(); drop.classList.add('dragover');
+}));
+['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => {
+  ev.preventDefault(); drop.classList.remove('dragover');
+}));
+drop.addEventListener('drop', ev => selectFile(ev.dataTransfer.files[0]));
+
+// Send the image to POST /predict and show the JSON result
+predictBtn.addEventListener('click', async () => {
+  const form = new FormData();
+  form.append('file', selectedFile);
+  predictBtn.disabled = true;
+  predictBtn.textContent = 'กำลังทำนาย...';
+  try {
+    const response = await fetch('/predict', { method: 'POST', body: form });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || response.status);
+    showResult(data);
+  } catch (err) {
+    errorBox.textContent = 'เกิดข้อผิดพลาด: ' + err.message;
+  } finally {
+    predictBtn.disabled = false;
+    predictBtn.textContent = 'ทำนาย';
+  }
+});
+
+function showResult(data) {
+  errorBox.textContent = '';
+  const top = data.top3;
+  document.getElementById('top-label').textContent = top[0].label;
+  document.getElementById('top-pct').textContent = (top[0].confidence * 100).toFixed(1) + '%';
+  document.getElementById('meta-file').textContent = data.filename;
+  document.getElementById('meta-time').textContent = data.time_ms + ' ms';
+
+  const rows = document.getElementById('rows');
+  rows.innerHTML = '';
+  for (const prediction of top.slice(0, 3)) {
+    const percentage = prediction.confidence * 100;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<span class="name"></span><span class="track" aria-hidden="true"><span class="fill"></span></span><span class="pct mono"></span>';
+    row.querySelector('.name').textContent = prediction.label;
+    row.querySelector('.fill').style.width = Math.min(100, Math.max(0, percentage)) + '%';
+    row.querySelector('.pct').textContent = percentage.toFixed(1) + '%';
+    rows.appendChild(row);
+  }
+
+  document.body.classList.add('result-mode');
+  document.getElementById('upload-view').classList.add('hidden');
+  document.getElementById('result-view').classList.remove('hidden');
+  document.getElementById('docs-link').classList.add('hidden');
+  document.getElementById('again').classList.remove('hidden');
+  document.getElementById('top-label').focus();
+}
+
+// Return to the upload view
+document.getElementById('again').addEventListener('click', () => {
+  document.body.classList.remove('result-mode');
+  document.getElementById('result-view').classList.add('hidden');
+  document.getElementById('upload-view').classList.remove('hidden');
+  document.getElementById('again').classList.add('hidden');
+  document.getElementById('docs-link').classList.remove('hidden');
+  fileInput.value = '';
+  fileInput.focus();
+});
+</script>
+</body>
+</html>
