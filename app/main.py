@@ -6,13 +6,14 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 
-from app import model
 import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+    
+from app import model
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
 
 app = FastAPI(title='CNN Car Classifier')
